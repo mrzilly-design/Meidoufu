@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>霉豆腐：這是賣的！</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body, html {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #1a1625;
+      font-family: "PingFang HK", "Noto Sans TC", sans-serif;
+    }
+
+    /* 主遊戲畫面（冬夜攤檔背景） */
+    #game-container {
+      position: relative; width: 100%; height: 100%; max-width: 480px; margin: 0 auto;
+      background: url('assets/bg_stall.jpg') center/cover no-repeat;
+      overflow: hidden; box-shadow: 0 0 30px rgba(0,0,0,0.8);
+    }
+
+    /* 頂部 HUD */
+    #hud {
+      position: absolute; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: center; z-index: 20;
+    }
+    .hud-pill {
+      background: rgba(38, 22, 14, 0.85); color: #ffe08a;
+      border: 2px solid #d99b43; border-radius: 999px;
+      padding: 6px 14px; font-weight: bold; font-size: 16px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    }
+    #btn-tut {
+      background: #e67e22; color: #fff; border: 2px solid #fff3d6;
+      border-radius: 999px; padding: 6px 12px; font-weight: bold; font-size: 14px; cursor: pointer;
+    }
+
+    /* 中央霉豆腐盤 */
+    #tofu-zone {
+      position: absolute; bottom: 20%; left: 50%; transform: translateX(-50%);
+      width: 68%; max-width: 290px; aspect-ratio: 1/1; z-index: 5;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #tofu-img {
+      width: 100%; height: auto; filter: drop-shadow(0 12px 16px rgba(0,0,0,0.5));
+      transition: transform 0.15s ease;
+    }
+
+    /* 互動手仔（壞手 / 客手） */
+    .hand-sprite {
+      position: absolute; width: 42%; max-width: 190px; z-index: 12;
+      cursor: pointer; transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s;
+      filter: drop-shadow(0 8px 14px rgba(0,0,0,0.45));
+    }
+
+    /* 啪！拍擊特效 */
+    .slap-fx {
+      position: absolute; width: 120px; height: 120px; z-index: 25;
+      pointer-events: none; transform: translate(-50%, -50%) scale(0.4);
+      animation: popSlap 0.45s ease-out forwards;
+    }
+    @keyframes popSlap {
+      0% { transform: translate(-50%, -50%) scale(0.3) rotate(-10deg); opacity: 1; }
+      50% { transform: translate(-50%, -50%) scale(1.15) rotate(6deg); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1.25) rotate(8deg); opacity: 0; }
+    }
+
+    /* 4 格漫畫教學彈窗 */
+    #tutorial-modal {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(15, 10, 20, 0.85); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .tut-card {
+      width: 100%; max-width: 380px; background: #fff8e7;
+      border: 4px solid #8c5228; border-radius: 20px; padding: 16px;
+      text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+    }
+    .tut-img-wrap {
+      width: 100%; aspect-ratio: 1/1; border-radius: 12px; overflow: hidden;
+      border: 3px solid #d99b43; background: #2c1e16; margin-bottom: 12px;
+    }
+    .tut-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .tut-caption {
+      font-size: 16px; font-weight: bold; color: #4a2a12; margin-bottom: 14px; min-height: 24px;
+    }
+    .tut-dots { display: flex; justify-content: center; gap: 8px; margin-bottom: 14px; }
+    .tut-dot { width: 10px; height: 10px; border-radius: 50%; background: #d4bfa3; }
+    .tut-dot.active { background: #e65100; transform: scale(1.2); }
+    .tut-btns { display: flex; justify-content: space-between; gap: 10px; }
+    .tut-btn {
+      flex: 1; padding: 10px; border-radius: 12px; border: none;
+      font-size: 16px; font-weight: bold; cursor: pointer;
+    }
+    #tut-prev { background: #e0ccb1; color: #5c381c; }
+    #tut-next { background: #e65100; color: #fff; }
+  </style>
+</head>
+<body>
+
+<div id="game-container">
+  <!-- 頂部狀態欄 -->
+  <div id="hud">
+    <div class="hud-pill">💰 $<span id="score">0</span></div>
+    <button id="btn-tut">📖 教學</button>
+  </div>
+
+  <!-- 霉豆腐主區 -->
+  <div id="tofu-zone">
+    <img id="tofu-img" src="assets/tofu_whole.png" alt="霉豆腐" />
+  </div>
+</div>
+
+<!-- 4 格圖片教學彈窗 -->
+<div id="tutorial-modal">
+  <div class="tut-card">
+    <div class="tut-img-wrap">
+      <img id="tut-img" src="assets/tut_1.jpg" alt="教學步驟" />
+    </div>
+    <div class="tut-caption" id="tut-caption">第 1 步：拍走壞手，守護白毛霉豆腐！</div>
+    <div class="tut-dots" id="tut-dots"></div>
+    <div class="tut-btns">
+      <button class="tut-btn" id="tut-prev">上一頁</button>
+      <button class="tut-btn" id="tut-next">下一頁</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ====== 教學彈窗邏輯 ======
+  const tutorials = [
+    { img: 'assets/tut_1.jpg', text: '第 1 步：見到壞手想偷摸？即刻拍走佢！' },
+    { img: 'assets/tut_2.jpg', text: '第 2 步：見到客手拎金幣，點擊接單！' },
+    { img: 'assets/tut_3.jpg', text: '第 3 步：橫滑 2 刀、直滑 2 刀切成 3×3 格！' },
+    { img: 'assets/tut_4.jpg', text: '第 4 步：按辣度潑辣醬出餐賺大錢！' }
+  ];
+  let tutIndex = 0;
+
+  const modal = document.getElementById('tutorial-modal');
+  const tutImg = document.getElementById('tut-img');
+  const tutCaption = document.getElementById('tut-caption');
+  const tutDots = document.getElementById('tut-dots');
+  const btnPrev = document.getElementById('tut-prev');
+  const btnNext = document.getElementById('tut-next');
+
+  function renderTut() {
+    tutImg.src = tutorials[tutIndex].img;
+    tutCaption.textContent = tutorials[tutIndex].text;
+    tutDots.innerHTML = tutorials.map((_, i) =>
+      `<span class="tut-dot ${i === tutIndex ? 'active' : ''}"></span>`
+    ).join('');
+    btnPrev.style.visibility = tutIndex === 0 ? 'hidden' : 'visible';
+    btnNext.textContent = tutIndex === tutorials.length - 1 ? '開始擺檔！' : '下一頁';
+  }
+
+  btnPrev.onclick = () => { if (tutIndex > 0) { tutIndex--; renderTut(); } };
+  btnNext.onclick = () => {
+    if (tutIndex < tutorials.length - 1) { tutIndex++; renderTut(); }
+    else { modal.style.display = 'none'; startSpawner(); }
+  };
+  document.getElementById('btn-tut').onclick = () => {
+    tutIndex = 0; renderTut(); modal.style.display = 'flex';
+  };
+  renderTut();
+
+  // ====== 遊戲主邏輯：隨機壞手 / 客手 ======
+  const badHands = ['assets/bad_hand_1.png', 'assets/bad_hand_2.png', 'assets/bad_hand_3.png'];
+  const goodHands = ['assets/good_hand_1.png', 'assets/good_hand_2.png', 'assets/good_hand_3.png'];
+  let score = 0;
+  let spawnerTimer = null;
+
+  const container = document.getElementById('game-container');
+  const scoreEl = document.getElementById('score');
+
+  function showSlapFX(x, y) {
+    const fx = document.createElement('img');
+    fx.src = 'assets/slap_fx.png';
+    fx.className = 'slap-fx';
+    fx.style.left = x + 'px';
+    fx.style.top = y + 'px';
+    container.appendChild(fx);
+    setTimeout(() => fx.remove(), 450);
+  }
+
+  function spawnHand() {
+    const isBad = Math.random() < 0.55;
+    const imgSrc = isBad
+      ? badHands[Math.floor(Math.random() * badHands.length)]
+      : goodHands[Math.floor(Math.random() * goodHands.length)];
+
+    const hand = document.createElement('img');
+    hand.src = imgSrc;
+    hand.className = 'hand-sprite';
+
+    // 隨機左右兩邊伸入
+    const fromRight = Math.random() < 0.5;
+    hand.style.top = (36 + Math.random() * 24) + '%';
+    if (fromRight) {
+      hand.style.right = '-10%';
+      hand.style.transform = 'scaleX(1)';
+    } else {
+      hand.style.left = '-10%';
+      hand.style.transform = 'scaleX(-1)';
+    }
+
+    hand.onclick = (e) => {
+      const rect = container.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+
+      if (isBad) {
+        score += 50;
+        showSlapFX(clickX, clickY);
+      } else {
+        score += 100;
+      }
+      scoreEl.textContent = score;
+      hand.style.opacity = '0';
+      setTimeout(() => hand.remove(), 200);
+    };
+
+    container.appendChild(hand);
+    setTimeout(() => { if (hand.parentNode) hand.remove(); }, 2200);
+  }
+
+  function startSpawner() {
+    if (spawnerTimer) return;
+    spawnerTimer = setInterval(spawnHand, 1600);
+  }
+</script>
+</body>
+</html>
