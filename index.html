@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>霉豆腐：這是賣的！</title>
+  <meta property="og:title" content="霉豆腐：這是賣的！" /><meta property="og:image" content="cover.png" /><meta name="twitter:card" content="summary_large_image" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b1626; font-family: "PingFang HK", "Microsoft JhengHei", sans-serif; touch-action: none; }
+    #gameCanvas { display: block; width: 100%; height: 100%; }
+    .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 14px; }
+    .top-bar { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .stat-card { background: rgba(255, 248, 231, 0.94); color: #3a1f0d; border: 3px solid #2b1608; border-radius: 14px; padding: 8px 12px; box-shadow: 3px 4px 0 #2b1608; transition: transform 0.18s ease, box-shadow 0.2s ease; }
+    .money { font-size: 20px; font-weight: 800; color: #d9480f; line-height: 1.1; text-shadow: 1px 1px 0 #fde047; }
+    .sub-info { font-size: 12px; color: #5c381c; margin-top: 3px; display: flex; gap: 8px; align-items: center; font-weight: 700; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #38bdf8; color: #0f172a; border: 2px solid #2b1608; }
+    .hp-row { font-size: 15px; letter-spacing: 2px; margin-top: 4px; }
+    .right-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: auto; }
+    .icon-btn { width: 42px; height: 42px; border-radius: 50%; border: 3px solid #2b1608; background: rgba(15,23,42,0.78); color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation; box-shadow: 2px 3px 0 #2b1608; }
+    .queue-box { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 11; background: rgba(255, 248, 231, 0.94); color: #3a1f0d; border: 3px solid #2b1608; border-radius: 18px; padding: 6px 10px 8px; text-align: center; box-shadow: 3px 4px 0 #2b1608; max-width: 96vw; }
+    .queue-title { color: #9a3412; font-size: 12px; font-weight: 900; letter-spacing: 1px; margin-bottom: 4px; }
+    #queueList { display: flex; gap: 7px; align-items: flex-end; justify-content: center; min-height: 64px; }
+    .queue-empty { color: #78350f; font-size: 13px; font-weight: 700; align-self: center; }
+    .queue-item { display: flex; flex-direction: column; align-items: center; gap: 2px; opacity: 0.86; transform: scale(0.86); transform-origin: bottom center; }
+    .queue-item .face { width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff7ed, #fcd9b8); border: 2.5px solid #2b1608; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+    .queue-item .spice { padding: 1px 7px; border-radius: 999px; font-weight: 900; font-size: 11px; color: #111827; border: 1.5px solid #1a0d05; white-space: nowrap; }
+    .patience-bar { width: 48px; height: 8px; border-radius: 999px; background: rgba(26,13,5,0.72); overflow: hidden; border: 1.5px solid #1a0d05; margin-top: 2px; }
+    .patience-fill { height: 100%; width: 100%; background: #22c55e; }
+    .queue-item.active { opacity: 1; transform: scale(1.08); }
+    .queue-item.active .face { border-color: #ea580c; box-shadow: 0 0 0 3px rgba(253,224,71,0.85); }
+    .queue-item.new { animation: queueIn 0.32s cubic-bezier(.2,1.4,.4,1) forwards; }
+    .queue-more { align-self: center; font-weight: 900; color: #9a3412; font-size: 15px; }
+    @keyframes queueIn { 0% { transform: translateY(-14px) scale(0.5); opacity: 0; } 100% { transform: translateY(0) scale(0.86); opacity: 0.86; } }
+    .bottom-bar { display: flex; justify-content: space-between; align-items: flex-end; width: 100%; gap: 8px; }
+    .cut-status { background: rgba(255, 248, 231, 0.94); color: #3a1f0d; border: 3px solid #2b1608; border-radius: 14px; padding: 8px 12px; font-size: 13px; box-shadow: 3px 4px 0 #2b1608; font-weight: 700; }
+    .cut-status strong { color: #c2410c; }
+    .skill-group { display: flex; flex-direction: column; gap: 6px; pointer-events: auto; align-items: flex-end; }
+    .skill-btn { padding: 9px 13px; border-radius: 999px; border: 3px solid #2b1608; background: rgba(255,255,255,0.28); color: #fff; font-weight: 800; font-size: 13px; opacity: 0.5; transition: all 0.2s; touch-action: manipulation; cursor: pointer; white-space: nowrap; box-shadow: 3px 4px 0 #2b1608; }
+    .skill-btn.ready { opacity: 1; cursor: pointer; animation: pulse 0.9s infinite alternate; }
+    #sprayBtn.ready { background: linear-gradient(135deg,#fffdf0,#fde047); color: #451a03; }
+    #invBtn.ready { background: linear-gradient(135deg,#38bdf8,#0284c7); color: #fff; }
+    .skill-btn.active-buff { opacity: 1; background: linear-gradient(135deg,#facc15,#f97316); color: #1a0d05; box-shadow: 0 0 18px rgba(250,204,21,0.95); }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+    #jarLabels { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
+    .jar-label { position: fixed; transform: translate(-50%, -50%); padding: 5px 11px; border-radius: 10px; font-size: 13px; font-weight: 900; color: #fff; background: rgba(30, 15, 5, 0.92); border: 2.5px solid #1a0d05; box-shadow: 2px 2px 0 #1a0d05; white-space: nowrap; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+    .jar-label[data-key="mild"] { background: #ea580c; }
+    .jar-label[data-key="mala"] { background: #dc2626; }
+    .jar-label[data-key="crazy"] { background: #7f1d1d; }
+    .jar-label[data-key="cool"] { background: #9333ea; }
+    .jar-label.target { transform: translate(-50%, -62%) scale(1.18); border-color: #fef08a; box-shadow: 0 0 18px rgba(254,240,138,0.95); animation: jarTargetPulse 0.45s ease-in-out infinite alternate; }
+    @keyframes jarTargetPulse { from { transform: translate(-50%, -62%) scale(1.15); } to { transform: translate(-50%, -68%) scale(1.24); } }
+    .pop-text { position: fixed; z-index: 25; pointer-events: none; font-weight: 900; font-size: 22px; color: #fff; -webkit-text-stroke: 1.5px #1a0d05; text-shadow: 3px 3px 0 #1a0d05; transform: translate(-50%,-50%); animation: floatUp 0.85s ease-out forwards; white-space: nowrap; }
+    @keyframes floatUp { 0% { opacity:1; transform:translate(-50%,-50%) scale(0.75);} 25% { opacity:1; transform:translate(-50%,-85%) scale(1.14);} 100% { opacity:0; transform:translate(-50%,-165%) scale(1.0);} }
+    #slashCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
+    #comboAura { position: fixed; inset: 0; pointer-events: none; z-index: 7; opacity: 0; transition: opacity 0.25s ease, box-shadow 0.25s ease; }
+    body.combo-mid #comboAura { opacity: 1; box-shadow: inset 0 0 42px rgba(251, 146, 60, 0.35); }
+    body.combo-fever #comboAura { opacity: 1; box-shadow: inset 0 0 72px rgba(239, 68, 68, 0.58); }
+    body.invincible #comboAura { opacity: 1; box-shadow: inset 0 0 84px rgba(56, 189, 248, 0.78), inset 0 0 28px rgba(254, 240, 138, 0.65); }
+    #flashOverlay { position: fixed; inset: 0; pointer-events: none; z-index: 20; opacity: 0; transition: opacity 0.18s ease-out; }
+    .overlay { position: fixed; inset: 0; z-index: 40; background: radial-gradient(circle at center, rgba(30,41,59,0.72), rgba(15,23,42,0.92)); display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .overlay.hidden { display: none; }
+    .panel { width: 100%; max-width: 360px; background: rgba(255,250,240,0.96); color: #292524; border-radius: 24px; padding: 24px 20px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.45); border: 3px solid #f59e0b; }
+    .panel h1 { margin: 0 0 8px; font-size: 28px; color: #9a3412; }
+    .panel p { margin: 6px 0 14px; font-size: 14px; line-height: 1.55; color: #44403c; }
+    .tips { text-align: left; background: #fef3c7; border-radius: 14px; padding: 10px 14px; font-size: 13px; line-height: 1.6; margin-bottom: 16px; color: #78350f; }
+    .primary-btn { width: 100%; padding: 14px 20px; border: none; border-radius: 16px; background: linear-gradient(135deg,#f59e0b,#ea580c); color: #fff; font-size: 20px; font-weight: 900; box-shadow: 0 6px 0 #9a3412; cursor: pointer; touch-action: manipulation; }
+    .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+    .result-box { background: #fff7ed; border: 1.5px solid #fed7aa; border-radius: 12px; padding: 8px; }
+    .result-box .num { font-size: 20px; font-weight: 900; color: #c2410c; }
+    .result-box .lbl { font-size: 11px; color: #78716c; }
+    .best-row { font-size: 13px; font-weight: 800; color: #9a3412; margin: 4px 0 12px; }
+    .rank-badge { display: inline-block; margin: 6px 0 10px; padding: 6px 14px; border-radius: 999px; background: #fef08a; color: #854d0e; font-weight: 900; font-size: 15px; border: 2px solid #eab308; }
+    #pauseOverlay { z-index: 45; background: rgba(8,15,30,0.62); }
+    body { background: #0b1626 url('assets/bg_stall.jpg') center/cover no-repeat fixed; }
+    #gameCanvas { background: transparent; position: relative; z-index: 3; }
+    #comicJarsImg { position: fixed; left: 50%; top: 39.5%; width: min(76vw, 330px); transform: translate(-50%, -50%); z-index: 2; pointer-events: none; object-fit: contain; filter: drop-shadow(0 18px 12px rgba(0, 0, 0, 0.75)); transition: transform 0.16s ease; }
+    #comicJarsImg.jar-bump { transform: translate(-50%, -53%) scale(1.03); }
+    .slap-fx { position: fixed; z-index: 24; pointer-events: none; width: 110px; height: 110px; object-fit: contain; transform: translate(-50%, -50%) scale(0.4); animation: slapPop 0.38s cubic-bezier(.18,1.5,.4,1) forwards; }
+    @keyframes slapPop { 0% { opacity: 1; transform: translate(-50%, -50%) scale(0.4) rotate(-18deg); } 45% { opacity: 1; transform: translate(-50%, -50%) scale(1.18) rotate(8deg); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.35) rotate(14deg); } }
+  </style>
+</head>
+<body>
+  <div id="comboAura"></div>
+  <img id="comicJarsImg" src="assets/jars.png" alt="辣椒罐" />
+  <canvas id="gameCanvas"></canvas>
+  <canvas id="slashCanvas"></canvas>
+  <div id="flashOverlay"></div>
+  <div id="jarLabels"></div>
+  <div class="hud" id="hud" style="display:none;">
+    <div class="top-bar">
+      <div class="stat-card">
+        <div class="money" id="moneyText">$0</div>
+        <div class="sub-info"><span class="badge" id="levelBadge">Lv.1 悠閒開檔</span><span id="comboText">Combo x1</span></div>
+        <div class="hp-row" id="hpRow">🤍🤍🤍</div>
+      </div>
+      <div class="right-tools">
+        <button class="icon-btn" id="pauseBtn" aria-label="暫停">⏸️</button>
+        <button class="icon-btn" id="muteBtn" aria-label="聲音開關">🔊</button>
+      </div>
+    </div>
+    <div class="queue-box">
+      <div class="queue-title">🧑‍🤝‍🧑 排隊客人・未整 <span id="queueCount">0</span> 單</div>
+      <div id="queueList"><span class="queue-empty">等緊客落單…</span></div>
+    </div>
+    <div class="bottom-bar">
+      <div class="cut-status" id="cutStatus">步驟：<strong>撳金幣客手接單</strong><br/>刀工：橫 0/2 ・ 直 0/2</div>
+      <div class="skill-group">
+        <button class="skill-btn" id="invBtn" disabled>🛡️ 霸氣無敵 6s (<span class="invCount">0</span>/3)</button>
+        <button class="skill-btn" id="sprayBtn" disabled>💨 補毛回血 (<span class="sprayCount">0</span>/5)</button>
+      </div>
+    </div>
+  </div>
+  <div class="overlay" id="startOverlay">
+    <div class="panel">
+      <h1>霉豆腐：這是賣的！</h1>
+      <p>拍走壞手、接金幣客手、切 3×3 再撳辣醬罐出餐！</p>
+      <div class="tips">
+        🖐️ <strong>壞手：</strong>拍走佢（重手拍 2 下）。<br/>
+        💰 <strong>客手：</strong>舉金幣先會接單，留意<strong>耐性條</strong>。<br/>
+        🛡️ <strong>霸氣無敵（3 格）：</strong>6 秒免傷＋彈開壞手。<br/>
+        💨 <strong>補毛回血（5 格）：</strong>修復 1 格血。
+      </div>
+      <button class="primary-btn" id="startBtn">開檔擺賣！</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="overOverlay">
+    <div class="panel">
+      <h1>哎呀！爛晒收檔！</h1>
+      <div class="rank-badge" id="rankTitle">街頭霉豆腐守護神</div>
+      <div class="best-row" id="bestRow">歷史最高：$0</div>
+      <div class="result-grid">
+        <div class="result-box"><div class="num" id="resMoney">$0</div><div class="lbl">今日營業額</div></div>
+        <div class="result-box"><div class="num" id="resSold">0 板</div><div class="lbl">成功賣出</div></div>
+        <div class="result-box"><div class="num" id="resSlap">0 隻</div><div class="lbl">趕走壞手</div></div>
+        <div class="result-box"><div class="num" id="resMaxCombo">0</div><div class="lbl">最高連擊</div></div>
+      </div>
+      <button class="primary-btn" id="restartBtn">重新開檔</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="pauseOverlay">
+    <div class="panel">
+      <h1>⏸️ 暫停中</h1>
+      <p>豆腐等緊你，唔會俾人摸㗎。</p>
+      <button class="primary-btn" id="resumeBtn">▶️ 繼續擺賣</button>
+    </div>
+  </div>
+<script>
+(() => {
+  // 1. 音頻與背景凍結
+  let audioCtx = null, isMuted = false, isPaused = false, pausedAt = 0, rafId = 0, blurPauseTimer = null;
+  let windAudio = null, windStarted = false;
+  const sfxFiles = { slap: 'sfx_slap.mp3', cut: 'sfx_cut.mp3', coin: 'sfx_coin.mp3', chili: 'sfx_chili.mp3', spray: 'sfx_spray.mp3', wind: 'sfx_wind.mp3' };
+  const _audioPool = {};
+  function getPooledAudio(file) {
+    const pool = _audioPool[file] || (_audioPool[file] = []);
+    let a = pool.find(x => x.paused || x.ended) || pool[0];
+    if (!a) { a = new Audio(file); a.preload = 'auto'; pool.push(a); }
+    try { a.currentTime = 0; } catch(e){}
+    return a;
+  }
+  function unlockAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC && !audioCtx) audioCtx = new AC();
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    } catch(e){}
+    if (!windStarted && !isMuted && !isPaused && !document.hidden) {
+      windStarted = true;
+      windAudio = new Audio(sfxFiles.wind); windAudio.loop = true; windAudio.volume = 0.2;
+      windAudio.play().catch(() => { windStarted = false; });
+    }
+  }
+  function playSfx(key, vol = 0.85) {
+    if (isMuted || isPaused || document.hidden) return;
+    try { const a = getPooledAudio(sfxFiles[key]); a.volume = vol; a.play().catch(() => {}); } catch(e){}
+  }
+  function tone(freq, type = 'sine', dur = 0.16) {
+    if (isMuted || !audioCtx || audioCtx.state !== 'running') return;
+    const t = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * 0.55, t + dur);
+    g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + dur);
+  }
+
+  // 2. Three.js 場景
+  const canvas = document.getElementById('gameCanvas');
+  const slashCanvas = document.getElementById('slashCanvas');
+  const slashCtx = slashCanvas.getContext('2d');
+  const flashOverlay = document.getElementById('flashOverlay');
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 60);
+  camera.position.set(0, 6.8, 7.6); camera.lookAt(0, 0.3, -0.4);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+
+  scene.add(new THREE.AmbientLight(0x8fb0d8, 0.55));
+  const warmFill = new THREE.DirectionalLight(0xffd9a0, 0.8); warmFill.position.set(2, 7, 5); scene.add(warmFill);
+
+  const boardGroup = new THREE.Group(); boardGroup.position.set(0, 0, 0.55); scene.add(boardGroup);
+  const texLoader = new THREE.TextureLoader();
+  const tofuWholeTex = texLoader.load('assets/tofu_whole.png');
+  const tofuCutTex = texLoader.load('assets/tofu_cut.png');
+  const comicTofuPlane = new THREE.Mesh(new THREE.PlaneGeometry(5.1, 5.1), new THREE.MeshBasicMaterial({ map: tofuWholeTex, transparent: true, depthWrite: false }));
+  comicTofuPlane.rotation.x = -Math.PI / 2; comicTofuPlane.position.y = 0.25; boardGroup.add(comicTofuPlane);
+
+  const tofuPieces = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.62, 1.06), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    m.position.set((c - 1) * 1.07, 0.43, (r - 1) * 1.07);
+    m.userData = { r, c, baseX: m.position.x, baseZ: m.position.z };
+    boardGroup.add(m); tofuPieces.push(m);
+  }
+
+  const cutLines = { h: [], v: [] };
+  function makeGuideLine(isHoriz, offset) {
+    const mesh = new THREE.Mesh(isHoriz ? new THREE.BoxGeometry(2.45, 0.02, 0.05) : new THREE.BoxGeometry(0.05, 0.02, 2.45), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.88 }));
+    mesh.position.set(isHoriz ? 0 : offset, 0.28, isHoriz ? offset : 0);
+    boardGroup.add(mesh); return mesh;
+  }
+  cutLines.h.push(makeGuideLine(true, -0.44), makeGuideLine(true, 0.44));
+  cutLines.v.push(makeGuideLine(false, -0.44), makeGuideLine(false, 0.44));
+
+  const jarConfigs = [
+    { key: 'mild', name: '微辣', x: -2.25 },
+    { key: 'mala', name: '麻辣', x: -0.75 },
+    { key: 'crazy', name: '變態辣', x: 0.75 },
+    { key: 'cool', name: '太酷辣😎', x: 2.25 }
+  ];
+  const jars = [];
+  const jarLabelsEl = document.getElementById('jarLabels');
+  jarConfigs.forEach(cfg => {
+    const lbl = document.createElement('button');
+    lbl.type = 'button'; lbl.className = 'jar-label'; lbl.dataset.key = cfg.key; lbl.textContent = cfg.name;
+    jarLabelsEl.appendChild(lbl); jars.push({ ...cfg, label: lbl });
+  });
+
+  const goodHandTexL = ['good_hand_L_green.png','good_hand_L_red.png','good_hand_L_biker.png','good_hand_L_auntie.png','good_hand_L_kid.png'].map(n => texLoader.load('assets/' + n));
+  const goodHandTexR = ['good_hand_R_green.png','good_hand_R_red.png'].map(n => texLoader.load('assets/' + n));
+  const badHandTexL = ['bad_hand_L_blue.png','bad_hand_L_grey.png'].map(n => texLoader.load('assets/' + n));
+  const badHandTexR = [
+    { file: 'bad_hand_R_blue.png', heavy: false },
+    { file: 'bad_hand_R_cat.png', heavy: false },
+    { file: 'bad_hand_R_tattoo.png', heavy: true },
+    { file: 'bad_hand_R_monster.png', heavy: true }
+  ].map(d => ({ tex: texLoader.load('assets/' + d.file), heavy: d.heavy }));
+
+  const hands = [];
+  function createHandMesh(isCustomer, side, forceHeavy = false) {
+    const g = new THREE.Group();
+    let tex, heavy = false;
+    if (isCustomer) {
+      const pool = side < 0 ? goodHandTexL : goodHandTexR;
+      tex = pool[Math.floor(Math.random() * pool.length)];
+    } else if (side < 0) {
+      tex = badHandTexL[Math.floor(Math.random() * badHandTexL.length)];
+      heavy = forceHeavy || Math.random() < 0.25;
+    } else {
+      const d = badHandTexR[Math.floor(Math.random() * badHandTexR.length)];
+      tex = d.tex; heavy = forceHeavy || d.heavy;
+    }
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, color: isCustomer ? 0xfff3b0 : (heavy ? 0xffb4a2 : 0xffffff) }));
+    sp.scale.set(heavy ? 5.0 : 4.6, heavy ? 2.45 : 2.2, 1);
+    sp.userData.handRoot = g; g.add(sp);
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.9, 1.9), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    hit.userData.handRoot = g; g.add(hit);
+    return { group: g, heavy };
+  }
+
+  // 3. 遊戲狀態
+  let state = 'idle', money = 0, soldCount = 0, slapCount = 0, healCharge = 0, invCharge = 0, invTimer = 0;
+  let combo = 0, maxCombo = 0, damageCount = 0, elapsedTime = 0, spawnTimer = 0.7, shakeTime = 0;
+  let orderQueue = [], hCutDone = [false, false], vCutDone = [false, false], cutPenalty = 0, orderSeq = 1;
+  const BEST_KEY = 'meidoufu_best_money';
+
+  const hudEl = document.getElementById('hud');
+  const startOverlay = document.getElementById('startOverlay');
+  const overOverlay = document.getElementById('overOverlay');
+  const pauseOverlay = document.getElementById('pauseOverlay');
+  const queueList = document.getElementById('queueList');
+  const sprayBtn = document.getElementById('sprayBtn');
+  const invBtn = document.getElementById('invBtn');
+  const comicJarsImg = document.getElementById('comicJarsImg');
+
+  function isAllCut() { return hCutDone[0] && hCutDone[1] && vCutDone[0] && vCutDone[1]; }
+  function getComboMult() { return Math.max(1, Math.min(5, Math.floor(combo / 3) + 1)); }
+
+  function popText(text, x, y, color = '#fff') {
+    const el = document.createElement('div'); el.className = 'pop-text'; el.textContent = text;
+    el.style.left = Math.max(80, Math.min(window.innerWidth - 80, x)) + 'px';
+    el.style.top = Math.max(110, Math.min(window.innerHeight - 100, y)) + 'px';
+    el.style.color = color; document.body.appendChild(el);
+    setTimeout(() => el.remove(), 860);
+  }
+  function spawnSlapFX(x, y) {
+    const img = document.createElement('img'); img.src = 'assets/slap_fx.png'; img.className = 'slap-fx';
+    img.style.left = x + 'px'; img.style.top = y + 'px'; img.onerror = () => img.remove();
+    document.body.appendChild(img); setTimeout(() => img.remove(), 400);
+  }
+
+  function getLevelCfg() {
+    if (elapsedTime < 15 && money < 150) return { lv: 1, label: 'Lv.1 悠閒開檔', bg: '#86efac', maxHands: 1, interval: 2.1, speed: 1.05, custProb: 0.48, sneakProb: 0 };
+    if (money < 450) return { lv: 2, label: 'Lv.2 開始忙啦', bg: '#fde047', maxHands: 2, interval: 1.65, speed: 1.42, custProb: 0.40, sneakProb: 0.08 };
+    if (money < 900) return { lv: 3, label: 'Lv.3 瘋狂爆單', bg: '#fb923c', maxHands: 3, interval: 1.35, speed: 1.75, custProb: 0.36, sneakProb: 0.22 };
+    return { lv: 4, label: 'Lv.4 地獄擺檔', bg: '#f87171', maxHands: 3, interval: 1.15, speed: 2.02, custProb: 0.34, sneakProb: 0.28 };
+  }
+
+  function resetBoard() {
+    hCutDone = [false, false]; vCutDone = [false, false]; cutPenalty = 0;
+    tofuPieces.forEach(m => m.position.set(m.userData.baseX, 0.43, m.userData.baseZ));
+    comicTofuPlane.material.map = tofuWholeTex; comicTofuPlane.material.needsUpdate = true;
+    const isCool = orderQueue.length > 0 && orderQueue[0].spicyKey === 'cool';
+    [...cutLines.h, ...cutLines.v].forEach(l => { l.visible = true; l.material.color.setHex(isCool ? 0xc084fc : 0xef4444); });
+    updateUI();
+  }
+
+  function updateBoardSplitVisual() {
+    const gapH = (hCutDone[0] || hCutDone[1]) ? 0.14 : 0;
+    const gapV = (vCutDone[0] || vCutDone[1]) ? 0.14 : 0;
+    tofuPieces.forEach(m => {
+      const { r, c, baseX, baseZ } = m.userData;
+      m.position.x = baseX + ((c === 0 && vCutDone[0]) ? -gapV : (c === 2 && vCutDone[1]) ? gapV : 0);
+      m.position.z = baseZ + ((r === 0 && hCutDone[0]) ? -gapH : (r === 2 && hCutDone[1]) ? gapH : 0);
+    });
+    cutLines.h[0].visible = !hCutDone[0]; cutLines.h[1].visible = !hCutDone[1];
+    cutLines.v[0].visible = !vCutDone[0]; cutLines.v[1].visible = !vCutDone[1];
+    if (isAllCut()) { comicTofuPlane.material.map = tofuCutTex; comicTofuPlane.material.needsUpdate = true; }
+  }
+
+  // 增量更新排隊列，避免閃爍
+  function renderQueueUI() {
+    document.getElementById('queueCount').textContent = orderQueue.length;
+    if (orderQueue.length === 0) { queueList.innerHTML = '<span class="queue-empty">等緊客落單…</span>'; return; }
+    const emptyEl = queueList.querySelector('.queue-empty'); if (emptyEl) emptyEl.remove();
+    const faces = ['🧑','👩','👨','👵','🧔','👱‍♀️','🧕','👴'];
+    const spiceBg = { mild: '#fde047', mala: '#fb923c', crazy: '#ef4444', cool: '#c084fc' };
+    const visible = orderQueue.slice(0, 5);
+    const keep = new Set(visible.map(o => String(o.id)));
+    [...queueList.children].forEach(el => { if (el.dataset && el.dataset.oid && !keep.has(el.dataset.oid)) el.remove(); });
+    visible.forEach((o, idx) => {
+      let el = queueList.querySelector(`[data-oid="${o.id}"]`);
+      if (!el) {
+        el = document.createElement('span'); el.className = 'queue-item new'; el.dataset.oid = String(o.id);
+        el.innerHTML = `<span class="face">${faces[o.id % faces.length]}</span><span class="spice"></span><span class="patience-bar"><span class="patience-fill"></span></span>`;
+        queueList.appendChild(el); setTimeout(() => el.classList.remove('new'), 350);
+      }
+      el.classList.toggle('active', idx === 0);
+      const sp = el.querySelector('.spice'); sp.style.background = spiceBg[o.spicyKey]; sp.textContent = (idx === 0 ? '▶ ' : '') + o.spicyName;
+      const ratio = Math.max(0, Math.min(1, o.patience / o.maxPatience));
+      const fill = el.querySelector('.patience-fill');
+      fill.style.width = (ratio * 100).toFixed(1) + '%';
+      fill.style.background = ratio > 0.55 ? '#22c55e' : ratio > 0.25 ? '#eab308' : '#ef4444';
+    });
+  }
+
+  function updateUI() {
+    const cfg = getLevelCfg();
+    document.getElementById('moneyText').textContent = '$' + money;
+    document.getElementById('levelBadge').textContent = cfg.label;
+    document.getElementById('levelBadge').style.background = cfg.bg;
+    document.getElementById('comboText').textContent = `Combo x${getComboMult()}${invTimer > 0 ? ` 🛡️${invTimer.toFixed(1)}s` : ''}`;
+    document.getElementById('hpRow').textContent = '🤍'.repeat(Math.max(0, 3 - damageCount)) + '💔'.repeat(Math.min(3, damageCount));
+    document.body.classList.toggle('invincible', invTimer > 0);
+    renderQueueUI();
+
+    const hCnt = (hCutDone[0] ? 1 : 0) + (hCutDone[1] ? 1 : 0);
+    const vCnt = (vCutDone[0] ? 1 : 0) + (vCutDone[1] ? 1 : 0);
+    const cutStatus = document.getElementById('cutStatus');
+    if (!orderQueue.length) cutStatus.innerHTML = `步驟：<strong>撳金幣客手接單</strong><br/>刀工：橫 ${hCnt}/2 ・ 直 ${vCnt}/2`;
+    else if (!isAllCut()) cutStatus.innerHTML = `切 #${orderQueue[0].id}：<strong>橫2直2</strong>（橫 ${hCnt}/2 ・ 直 ${vCnt}/2）`;
+    else cutStatus.innerHTML = `切齊啦！<strong>撳「${orderQueue[0].spicyName}」辣醬罐</strong>`;
+
+    sprayBtn.disabled = healCharge < 5; sprayBtn.classList.toggle('ready', healCharge >= 5);
+    sprayBtn.innerHTML = `💨 補毛回血 (${Math.min(healCharge, 5)}/5)`;
+
+    invBtn.disabled = invCharge < 3 && invTimer <= 0;
+    invBtn.classList.toggle('ready', invCharge >= 3 && invTimer <= 0);
+    invBtn.classList.toggle('active-buff', invTimer > 0);
+    invBtn.innerHTML = invTimer > 0 ? `🛡️ 無敵中 ${invTimer.toFixed(1)}s` : `🛡️ 霸氣無敵 6s (${Math.min(invCharge, 3)}/3)`;
+
+    const targetKey = orderQueue.length && isAllCut() ? orderQueue[0].spicyKey : null;
+    jars.forEach(j => j.label.classList.toggle('target', j.key === targetKey));
+  }
+
+  function addOrder() {
+    const isCool = Math.random() < 0.22;
+    const pool = jarConfigs.filter(j => j.key !== 'cool');
+    const chosen = isCool ? jarConfigs[3] : pool[Math.floor(Math.random() * pool.length)];
+    const maxPatience = Math.max(13, 22 - (getLevelCfg().lv - 1) * 2.2);
+    orderQueue.push({ id: orderSeq++, spicyKey: chosen.key, spicyName: chosen.name, patience: maxPatience, maxPatience });
+    updateUI();
+  }
+
+  function spawnHand() {
+    const cfg = getLevelCfg();
+    if (hands.length >= cfg.maxHands) return;
+    // 無敵期間提高客手比例，方便後期出餐
+    const custProb = invTimer > 0 ? Math.min(0.75, cfg.custProb + 0.28) : (orderQueue.length === 0 ? Math.max(0.65, cfg.custProb) : cfg.custProb);
+    const isCustomer = Math.random() < custProb;
+    let edge = Math.random() < 0.5 ? 'L' : 'R';
+    if (!isCustomer && cfg.lv >= 3 && Math.random() < cfg.sneakProb) edge = Math.random() < 0.5 ? 'T' : 'B';
+
+    const side = edge === 'R' ? 1 : -1;
+    const startX = edge === 'L' ? -5.6 : edge === 'R' ? 5.6 : (Math.random() - 0.5) * 2.6;
+    const startZ = edge === 'T' ? -3.8 : edge === 'B' ? 3.8 : 0.25 + (Math.random() - 0.3) * 1.4;
+    const forceHeavy = !isCustomer && cfg.lv >= 2 && Math.random() < 0.3;
+    const built = createHandMesh(isCustomer, side, forceHeavy);
+    const mesh = built.group;
+    mesh.position.set(startX, edge === 'T' ? 1.15 : 0.85, startZ);
+    const target = new THREE.Vector3(0, 0.55, 0.55);
+    const angle = Math.atan2(target.z - startZ, target.x - startX);
+    mesh.children.forEach(ch => { if (ch.isSprite) ch.material.rotation = (edge === 'T' || edge === 'B') ? -(angle - (side < 0 ? 0 : Math.PI)) : 0; });
+    scene.add(mesh);
+
+    const hitMeshes = []; mesh.traverse(o => { if (o.isMesh || o.isSprite) hitMeshes.push(o); });
+    hands.push({
+      mesh, hitMeshes, isCustomer, hp: isCustomer ? 1 : (built.heavy ? 2 : 1), heavy: built.heavy,
+      warningTime: (edge === 'T' || edge === 'B') ? 0.45 : 0,
+      stopDist: (edge === 'T' || edge === 'B') ? 1.95 : 1.45,
+      speed: cfg.speed * (0.88 + Math.random() * 0.24) * (built.heavy ? 0.84 : 1),
+      target, slapped: false, phase: Math.random() * Math.PI * 2
+    });
+  }
+
+  function serveSpice(key, x, y) {
+    if (!orderQueue.length || !isAllCut()) return;
+    const cur = orderQueue[0];
+    comicJarsImg.classList.add('jar-bump'); setTimeout(() => comicJarsImg.classList.remove('jar-bump'), 180);
+    if (key === cur.spicyKey) {
+      const earned = Math.max(20, (key === 'cool' ? 200 : 100) + (getComboMult() - 1) * 10 - cutPenalty);
+      money += earned; soldCount++; orderQueue.shift();
+      playSfx('chili'); playSfx('coin');
+      popText(`出貨 +$${earned}`, x || window.innerWidth / 2, y || window.innerHeight * 0.42, '#fde047');
+      resetBoard();
+    } else {
+      cutPenalty += 20; tone(150, 'sawtooth', 0.18);
+      popText('拎錯辣椒罐！-$20', x || window.innerWidth / 2, y || window.innerHeight * 0.42, '#f87171');
+      updateUI();
+    }
+  }
+
+  // 2D 辣椒罐保底點擊
+  jars.forEach(j => {
+    j.label.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      if (state !== 'playing' || isPaused) return;
+      serveSpice(j.key, e.clientX, e.clientY);
+    });
+  });
+
+  // 3D 點擊與滑刀
+  const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+  let swipeStart = null, slashTrail = [];
+  function setPointer(cx, cy) { pointer.x = (cx / window.innerWidth) * 2 - 1; pointer.y = -(cy / window.innerHeight) * 2 + 1; }
+
+  function handleTap(cx, cy) {
+    setPointer(cx, cy); raycaster.setFromCamera(pointer, camera);
+    const handMeshes = []; hands.forEach(h => { if (!h.slapped) h.hitMeshes.forEach(m => handMeshes.push(m)); });
+    const hits = raycaster.intersectObjects(handMeshes, false);
+    if (hits.length) {
+      const root = hits[0].object.userData.handRoot;
+      const idx = hands.findIndex(h => h.mesh === root && !h.slapped);
+      if (idx !== -1) {
+        const h = hands[idx];
+        if (h.isCustomer) {
+          h.slapped = true; scene.remove(h.mesh); hands.splice(idx, 1);
+          playSfx('coin'); addOrder(); popText('接單！', cx, cy, '#fde047');
+        } else {
+          h.hp -= 1; playSfx('slap'); spawnSlapFX(cx, cy);
+          if (h.hp > 0) { h.mesh.position.lerp(h.target, -0.28); shakeTime = 0.1; popText('重手再拍 1 下！', cx, cy, '#fb923c'); return true; }
+          h.slapped = true; scene.remove(h.mesh); hands.splice(idx, 1);
+          slapCount++; healCharge = Math.min(5, healCharge + (h.heavy ? 2 : 1));
+          if (invTimer <= 0) invCharge = Math.min(3, invCharge + (h.heavy ? 2 : 1));
+          combo++; maxCombo = Math.max(maxCombo, combo); shakeTime = 0.14;
+          popText(h.heavy ? '拍飛重手！' : '這是賣的！', cx, cy, '#fbbf24'); updateUI();
+        }
+        return true;
+      }
+    }
+    // 圖片區域保底判定辣椒罐
+    const rect = comicJarsImg.getBoundingClientRect();
+    if (orderQueue.length && isAllCut() && cy >= rect.top && cy <= rect.bottom && cx >= rect.left && cx <= rect.right) {
+      const rel = Math.max(0, Math.min(0.999, (cx - rect.left) / rect.width));
+      const key = jarConfigs[Math.floor(rel * 4)].key;
+      serveSpice(key, cx, cy); return true;
+    }
+    return false;
+  }
+
+  window.addEventListener('pointerdown', e => {
+    if (state !== 'playing' || isPaused || e.target.closest('button')) return;
+    unlockAudio();
+    if (!handleTap(e.clientX, e.clientY)) { swipeStart = { x: e.clientX, y: e.clientY }; slashTrail = [{ x: e.clientX, y: e.clientY, life: 1 }]; }
+  });
+  window.addEventListener('pointermove', e => {
+    if (state !== 'playing' || isPaused || !swipeStart) return;
+    slashTrail.push({ x: e.clientX, y: e.clientY, life: 1 }); if (slashTrail.length > 35) slashTrail.shift();
+  });
+  window.addEventListener('pointerup', e => {
+    if (state !== 'playing' || isPaused || !swipeStart) return;
+    const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y, dist = Math.hypot(dx, dy);
+    const midX = (e.clientX + swipeStart.x) / 2, midY = (e.clientY + swipeStart.y) / 2;
+    swipeStart = null;
+    if (!orderQueue.length || isAllCut() || dist < 42) return;
+    setPointer(midX, midY); raycaster.setFromCamera(pointer, camera);
+    if (!raycaster.intersectObjects(tofuPieces, false).length) return;
+    if (Math.abs(dx) > Math.abs(dy) * 1.25) {
+      const idx = !hCutDone[0] ? 0 : !hCutDone[1] ? 1 : -1;
+      if (idx !== -1) { hCutDone[idx] = true; playSfx('cut'); updateBoardSplitVisual(); updateUI(); return; }
+    } else if (Math.abs(dy) > Math.abs(dx) * 1.25) {
+      const idx = !vCutDone[0] ? 0 : !vCutDone[1] ? 1 : -1;
+      if (idx !== -1) { vCutDone[idx] = true; playSfx('cut'); updateBoardSplitVisual(); updateUI(); return; }
+    }
+    cutPenalty += 20; shakeTime = 0.16; tone(150, 'sawtooth', 0.18); popText('切歪咗！-$20', midX, midY, '#f87171'); updateUI();
+  });
+
+  sprayBtn.addEventListener('pointerdown', e => {
+    e.stopPropagation(); if (healCharge < 5 || state !== 'playing' || isPaused) return;
+    healCharge = 0; damageCount = Math.max(0, damageCount - 1); playSfx('spray');
+    popText('補毛回血 +1！', window.innerWidth / 2, window.innerHeight * 0.45, '#fef08a'); updateUI();
+  });
+  invBtn.addEventListener('pointerdown', e => {
+    e.stopPropagation(); if (invCharge < 3 || invTimer > 0 || state !== 'playing' || isPaused) return;
+    invCharge = 0; invTimer = 6.0; playSfx('chili');
+    popText('🛡️ 霸氣無敵 6 秒！', window.innerWidth / 2, window.innerHeight * 0.42, '#7dd3fc'); updateUI();
+  });
+
+  function startGame() {
+    unlockAudio();
+    hands.forEach(h => scene.remove(h.mesh)); hands.length = 0;
+    orderQueue = []; money = 0; soldCount = 0; slapCount = 0; healCharge = 0; invCharge = 0; invTimer = 0;
+    combo = 0; maxCombo = 0; damageCount = 0; elapsedTime = 0; spawnTimer = 0.6;
+    isPaused = false; pauseOverlay.classList.add('hidden'); overOverlay.classList.add('hidden'); startOverlay.classList.add('hidden');
+    hudEl.style.display = 'flex'; state = 'playing'; resetBoard(); startLoop();
+  }
+  function triggerGameOver() {
+    stopLoop(); hands.forEach(h => scene.remove(h.mesh)); hands.length = 0;
+    state = 'over'; hudEl.style.display = 'none'; overOverlay.classList.remove('hidden');
+    document.body.classList.remove('invincible');
+    document.getElementById('resMoney').textContent = '$' + money;
+    document.getElementById('resSold').textContent = soldCount + ' 板';
+    document.getElementById('resSlap').textContent = slapCount + ' 隻';
+    document.getElementById('resMaxCombo').textContent = maxCombo;
+    let best = 0; try { best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch(e){}
+    if (money > best) { best = money; try { localStorage.setItem(BEST_KEY, String(best)); } catch(e){} }
+    document.getElementById('bestRow').textContent = '歷史最高：$' + best;
+    document.getElementById('rankTitle').textContent = money >= 1000 ? '街頭霉豆腐傳奇神 🏆' : money >= 500 ? '白毛守護大掌櫃 🔥' : '熟手檔主 😎';
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('restartBtn').addEventListener('click', startGame);
+  document.getElementById('muteBtn').addEventListener('pointerdown', e => {
+    e.stopPropagation(); isMuted = !isMuted; e.currentTarget.textContent = isMuted ? '🔇' : '🔊';
+    if (windAudio) windAudio.muted = isMuted;
+  });
+
+  function stopLoop() { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } }
+  function startLoop() { if (!rafId && !document.hidden) { lastTime = performance.now(); rafId = requestAnimationFrame(animate); } }
+  function pauseGame() {
+    if (state !== 'playing' || isPaused) return;
+    isPaused = true; pausedAt = Date.now(); swipeStart = null; slashTrail = []; pauseOverlay.classList.remove('hidden');
+    if (audioCtx && audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
+    if (windAudio) windAudio.pause();
+  }
+  function resumeGame() {
+    if (!isPaused) return;
+    isPaused = false; pauseOverlay.classList.add('hidden');
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    if (windAudio && !isMuted) windAudio.play().catch(() => {});
+    startLoop();
+  }
+  document.getElementById('pauseBtn').addEventListener('pointerdown', e => { e.stopPropagation(); pauseGame(); });
+  document.getElementById('resumeBtn').addEventListener('click', resumeGame);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(blurPauseTimer); pauseGame(); stopLoop(); } else startLoop(); });
+  window.addEventListener('blur', () => { clearTimeout(blurPauseTimer); blurPauseTimer = setTimeout(() => { if (document.hidden || !document.hasFocus()) { pauseGame(); stopLoop(); } }, 300); });
+  window.addEventListener('pagehide', () => { clearTimeout(blurPauseTimer); pauseGame(); stopLoop(); });
+
+  function positionJarLabels() {
+    const rect = comicJarsImg.getBoundingClientRect();
+    const xs = [0.14, 0.38, 0.62, 0.86];
+    jars.forEach((j, i) => { j.label.style.left = (rect.left + rect.width * xs[i]) + 'px'; j.label.style.top = (rect.top + rect.height * 0.78) + 'px'; });
+  }
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    slashCanvas.width = window.innerWidth; slashCanvas.height = window.innerHeight; positionJarLabels();
+  });
+  comicJarsImg.addEventListener('load', positionJarLabels); positionJarLabels();
+
+  let lastTime = performance.now();
+  const tmpDir = new THREE.Vector3();
+  function animate(now) {
+    rafId = 0;
+    if (document.hidden || state !== 'playing') return;
+    if (isPaused) { renderer.render(scene, camera); rafId = requestAnimationFrame(animate); return; }
+    const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now;
+    elapsedTime += dt;
+    if (invTimer > 0) { invTimer = Math.max(0, invTimer - dt); updateUI(); }
+
+    if (shakeTime > 0) { shakeTime -= dt; camera.position.x = (Math.random() - 0.5) * 0.16; } else camera.position.x = 0;
+
+    // 耐性條實時減少＋超時重設板面
+    let headExpired = false;
+    for (let i = orderQueue.length - 1; i >= 0; i--) {
+      orderQueue[i].patience -= dt * (i === 0 ? 1.0 : 0.5);
+      if (orderQueue[i].patience <= 0) {
+        orderQueue.splice(i, 1);
+        money = Math.max(0, money - 30); combo = 0; tone(130, 'sawtooth', 0.22);
+        popText('客等唔切嬲走！-$30', window.innerWidth / 2, window.innerHeight * 0.28, '#f87171');
+        if (i === 0) headExpired = true;
+      }
+    }
+    if (headExpired) resetBoard(); else if (orderQueue.length) renderQueueUI();
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) { spawnHand(); spawnTimer = getLevelCfg().interval; }
+
+    for (let i = hands.length - 1; i >= 0; i--) {
+      const h = hands[i];
+      if (h.warningTime > 0) { h.warningTime -= dt; h.mesh.position.y = 1.45 + Math.sin(now * 0.03) * 0.12; continue; }
+      const dist = tmpDir.subVectors(h.target, h.mesh.position).length();
+      if (dist > h.stopDist) {
+        tmpDir.normalize().multiplyScalar(h.speed * dt);
+        h.mesh.position.add(tmpDir);
+        if (h.isCustomer) h.mesh.position.y = 0.55 + Math.sin(now * 0.008 + h.phase) * 0.16;
+      } else {
+        scene.remove(h.mesh); hands.splice(i, 1);
+        if (!h.isCustomer) {
+          if (invTimer > 0) {
+            slapCount++; combo++; maxCombo = Math.max(maxCombo, combo);
+            popText('無敵彈開！', window.innerWidth / 2, window.innerHeight * 0.5, '#7dd3fc');
+            updateUI();
+          } else {
+            damageCount++; combo = 0; healCharge = 0; shakeTime = 0.25; tone(120, 'sawtooth', 0.25);
+            popText('被摸爛咗！', window.innerWidth / 2, window.innerHeight * 0.5, '#ef4444');
+            updateUI(); if (damageCount >= 3) { triggerGameOver(); return; }
+          }
+        }
+      }
+    }
+
+    slashCtx.clearRect(0, 0, slashCanvas.width, slashCanvas.height);
+    if (slashTrail.length > 1) {
+      slashCtx.lineCap = 'round'; slashCtx.strokeStyle = 'rgba(255,255,255,0.92)'; slashCtx.lineWidth = 8;
+      slashCtx.beginPath(); slashCtx.moveTo(slashTrail[0].x, slashTrail[0].y);
+      for (let i = 1; i < slashTrail.length; i++) slashCtx.lineTo(slashTrail[i].x, slashTrail[i].y);
+      slashCtx.stroke();
+    }
+    for (let i = slashTrail.length - 1; i >= 0; i--) { slashTrail[i].life -= dt * 4; if (slashTrail[i].life <= 0) slashTrail.splice(i, 1); }
+
+    renderer.render(scene, camera);
+    rafId = requestAnimationFrame(animate);
+  }
+})();
+</script>
+</body>
+</html>
